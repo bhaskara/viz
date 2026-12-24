@@ -51,23 +51,24 @@ def panels(figs: list[Figure], *, cols: int = 2, gap: float | None = None, row_g
             px0, px1 = body.meta.get("plot_x", (0.0, pw))
             mid = (px0 + px1) / 2
 
-            def centered(text, size, fam="sans", wt=400):
+            def centered(text, size, fam="sans", wt=400, at=None):
                 lines = T.wrap(text, pw, size, fam, wt)
                 if len(lines) > 1:
                     lines = T.wrap_balanced(text, pw, size, fam, wt)
                 w = max(T.width(ln, size, fam, wt) for ln in lines)
-                return lines, min(max(mid, w / 2), pw - w / 2)
+                return lines, min(max(mid if at is None else at, w / 2), pw - w / 2)
+            title_x = None
             if f.title:  # centered over the panel's plot
                 size, fam, wt = 14, "sans", 600
                 lh = T.line_height(size, fam)
-                lines, x = centered(f.title, size, fam, wt)
+                lines, x = title_x = centered(f.title, size, fam, wt)
                 for i, ln in enumerate(lines):
                     parts.append(S.text(x, h + T.baseline(size, fam) + i * lh, ln, size, th.INK, "middle", wt, fam))
                 h += T.line_height(size, fam) + (len(lines) - 1) * lh
                 h += 6
             if f.subtitle:
                 size = 12.5
-                lines, x = centered(f.subtitle, size)
+                lines, x = centered(f.subtitle, size, at=title_x and title_x[1])  # under its title's center
                 for i, ln in enumerate(lines):
                     parts.append(S.text(x, h + T.baseline(size) + i * T.line_height(size), ln, size, th.MUTED, "middle"))
                 h += len(lines) * T.line_height(size) + 4

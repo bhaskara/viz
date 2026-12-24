@@ -205,6 +205,9 @@ def test_a_panel_subtitle_is_a_muted_line_wrapped_under_its_title():
     assert len(lines) == 2 and float(lines[0][0]) < float(lines[1][0])
     assert lines[0][1].split()[0] == words[0] and lines[1][1].split()[-1] == words[-1]
     assert th.color("ink") in re.search(r'<text[^>]*>Short names</text>', svg).group(0)
+    wide = vl.panels([vertical(title="A panel title nearly as wide as its panel", subtitle="a short note"), vertical(title="B")], cols=3, size="paper").svg()
+    centers = [float(re.search(rf'<text x="([\d.]+)"[^>]*>{t}</text>', wide).group(1)) for t in ("A panel title nearly as wide as its panel", "a short note")]
+    assert centers[0] == centers[1]  # a title held in by the panel's edge takes its subtitle with it
     assert len(set(baselines(svg))) == 1  # the titles differ in height; the plots still start together
 
 
