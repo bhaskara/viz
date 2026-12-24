@@ -73,8 +73,8 @@ def _swatch(fill: str, hatch: Hatch | None) -> str:
 
 def stacked(data, *, series, colors=None, normalize=False, unit=UNSET, decimals=None, fmt=None, values=True,
             min_label_width=34, totals=False, axis=True, row_height=40, bar_height=24, sort=None,
-            orientation="horizontal", hatch=None, ref=None, ref_label=None, missing=None, ylabel=None, height=None,
-            bar_width=None, grid=False,
+            orientation="horizontal", hatch=None, ref=None, ref_label=None, ref_color=None, missing=None, domain=None,
+            ylabel=None, height=None, bar_width=None, grid=False,
             title=None, subtitle=None, legend=None, legend_position=None, width=None) -> Figure:
     """data: {label: [v1, v2, ...]} in the order of `series`. normalize=True rescales each row to 100%.
     Segment values print inside segments wide enough to hold them. sort: a series name to sort rows by.
@@ -88,8 +88,11 @@ def stacked(data, *, series, colors=None, normalize=False, unit=UNSET, decimals=
     color: a series name, a list of names, or {name: {"color": "coral", "direction": "/"}} (see read_hatch). The
     legend swatch is hatched the same way.
     ref: a dashed reference line at this value on the value axis, such as the control's share; ref_label names it in
-    the legend (the bars fill the plot, so there is no room for the name beside the line).
+    the legend (the bars fill the plot, so there is no room for the name beside the line); ref_color is the line's
+    color by name (default: the ink of labels).
     missing: text written in place of a bar whose values are all None, such as "not sampled"; None leaves it empty.
+    domain: (lo, hi) fixes the value axis, as for bars(): (0, 100) keeps the full percent scale in a panel whose
+    bars do not reach it. The default fits the axis to the bars.
     """
     rows, ns, _ = D.rows(data, series)
     rows = [r for r in rows if not r.section]
@@ -107,6 +110,7 @@ def stacked(data, *, series, colors=None, normalize=False, unit=UNSET, decimals=
     sums = [sum(v or 0 for v in r.values) for r in rows]
     hatches = read_hatch(hatch, series)
     empty = [all(v is None for v in r.values) for r in rows]
+    ref_ink = th.color(ref_color) if ref_color else th.INK2
 
     fig = Figure(None, title=title, subtitle=subtitle, legend=legend if legend is not None else True,
                  legend_position=legend_position, width=width, kind="stacked")
@@ -116,14 +120,17 @@ def stacked(data, *, series, colors=None, normalize=False, unit=UNSET, decimals=
         fmtv = SC.formatter(fmt, decimals, unit, False,
                             [v for r in rows for v in r.values])
         lo, hi, tk = SC.domain(sums + [0] + ([ref] if ref is not None else []), percent=unit == "%")
-        if normalize or (unit == "%" and max(sums, default=0) > 95):
+        if domain is not None:
+            full = unit == "%" and tuple(domain) == (0, 100)
+            lo, hi, tk = SC.domain(sums + [0], domain[0], domain[1], unit == "%", step=25 if full else None)
+        elif normalize or (unit == "%" and max(sums, default=0) > 95):
             lo, hi, tk = 0.0, 100.0, [0, 25, 50, 75, 100]
         return lo, hi, tk, SC.tick_formatter(tk, unit), fmtv
 
     def legend_items(order):
         items = [(series[j], _swatch(cols[j], hatches.get(j))) for j in order]
         if ref is not None and ref_label:
-            items.append((ref_label, Swatch(th.INK2, dash=True)))
+            items.append((ref_label, Swatch(ref_ink, dash=True)))
         return items
 
     def horizontal(W: float) -> Body:
@@ -164,7 +171,7 @@ def stacked(data, *, series, colors=None, normalize=False, unit=UNSET, decimals=
             if totals:
                 out.append(S.text(x(acc) + 8, y + bar_height / 2 + 4.8, fmtv(acc), 13, th.INK, weight=600))
         if ref is not None:  # over the bars and under their value labels
-            out.append(S.line(x(ref), top, x(ref), bottom, th.INK2, 1.2, "4 3"))
+            out.append(S.line(x(ref), top, x(ref), bottom, ref_ink, 1.2, "4 3"))
         return Body("".join(out + over), bottom + (30 if axis else 6), legend_items(range(ns)))
 
     def vertical(W: float) -> Body:
@@ -232,7 +239,7 @@ def stacked(data, *, series, colors=None, normalize=False, unit=UNSET, decimals=
                 for k, ln in enumerate(lines[i]):
                     out.append(S.text(cx, m_t + ph + 18 + k * 14, ln, cat, th.INK2, "middle"))
         if ref is not None:  # over the bars and under their value labels
-            out.append(S.line(m_l, y(ref), W - m_r, y(ref), th.INK2, 1.2, "4 3"))
+            out.append(S.line(m_l, y(ref), W - m_r, y(ref), ref_ink, 1.2, "4 3"))
         return Body("".join(out + over), H, legend_items(reversed(range(ns))),
                     meta={"cat_depth": m_b, "cat_slant": slant, "plot_x": (m_l, W - m_r)})
 

@@ -149,6 +149,9 @@ def test_ref_is_a_dashed_line_on_the_value_axis_named_in_the_legend(orientation)
     label, mark = body.legend[-1]
     assert label == "Control" and isinstance(mark, Swatch) and mark.dash
     assert 'stroke-dasharray="4 3"' in fig.svg().replace(body.svg, "")  # and the legend draws the dashes
+    assert f'stroke="{th.INK2}" stroke-width="1.2" stroke-dasharray' in body.svg  # the ink of labels unless a color is named
+    plum = vl.stacked(DATA, series=SERIES, orientation=orientation, ref=25, ref_label="Control", ref_color="plum").body(700)
+    assert f'stroke="{th.color("plum")}" stroke-width="1.2" stroke-dasharray' in plum.svg and plum.legend[-1][1] == th.color("plum")
     unnamed = vl.stacked(DATA, series=SERIES, orientation=orientation, ref=25).body(700)
     assert len(unnamed.legend) == len(SERIES) and "stroke-dasharray" in unnamed.svg
 
@@ -165,6 +168,18 @@ def test_a_bar_with_no_values_can_say_why(orientation):
     noted = vl.stacked(data, series=SERIES, orientation=orientation, missing="not sampled").body(700).svg
     assert ">not sampled</text>" in noted and "not sampled" not in quiet and ">Steering</text>" in quiet
     assert noted.count(">not sampled<") == 1  # only the bar that has nothing
+
+
+@pytest.mark.parametrize("orientation", ["horizontal", "vertical"])
+def test_domain_fixes_the_value_axis(orientation):
+    part = {"A": [10, 5, None, None], "B": [None, None, None, None]}
+    fitted = vl.stacked(part, series=SERIES, orientation=orientation).body(600).svg
+    full = vl.stacked(part, series=SERIES, orientation=orientation, domain=[0, 100], missing="not sampled").body(600).svg
+    assert ">100%</text>" not in fitted and all(f">{t}%</text>" in full for t in (0, 25, 50, 75, 100))
+    nothing = vl.stacked({"B": [None] * 4}, series=SERIES, orientation=orientation, domain=(0, 100), missing="not sampled")
+    assert ">100%</text>" in nothing.body(600).svg and ">not sampled</text>" in nothing.body(600).svg
+    assert ">40</text>" in vl.stacked({"A": [10, 5, 0, 0]}, series=SERIES, orientation=orientation, unit="", domain=(0, 40)).body(600).svg
+    assert "A: Recalled and acted 10%, Acted without recalling 5%" in vl.stacked(part, series=SERIES, title="T").alt_text()
 
 
 def panel_figure(**kw) -> vl.Figure:
