@@ -4,13 +4,19 @@ from __future__ import annotations
 from .. import svg as S
 from .. import text as T
 from .. import theme as th
-from ..figure import Body, Figure, _legend_items
+from ..figure import Body, Figure, _legend_items, legend_column
+
+SHARED = ("cat_lines", "cat_depth", "cat_slant")  # what vertical charts in one row agree on, so their plots line up:
+# the lines of their category labels (bars), or the labels' depth in px and whether they slant (stacked)
 
 
 def panels(figs: list[Figure], *, cols: int = 2, gap: float | None = None, row_gap: float | None = None,
            title=None, subtitle=None, legend=None, legend_position=None, width=None) -> Figure:
-    """Lay out charts in a grid. Each chart's own title becomes its panel title, centered over its plot.
-    The legend is shared: the union of the panels' legends unless you pass one."""
+    """Lay out charts in a grid. Each chart's own title becomes its panel title, centered over its plot, and its
+    subtitle a muted line under that, wrapped to the panel; the plots of one row start at the same height whatever
+    their titles take. The legend is shared: the union of the panels' legends unless you pass one.
+    legend_position="cell" lists it as a column in the first empty cell of the grid (five panels in three columns
+    leave one), and falls back to the top when the grid is full."""
     figs = list(figs)
     if not figs:
         raise ValueError("panels() needs at least one figure")
@@ -23,14 +29,20 @@ def panels(figs: list[Figure], *, cols: int = 2, gap: float | None = None, row_g
         bodies = [f.body(pw, inherit=True) for f in figs]
         for start in range(0, len(figs), cols):  # vertical bars in one row share their category-label depth
             row = list(range(start, min(start + cols, len(figs))))
-            depth = max((bodies[i].meta.get("cat_lines", 0) for i in row), default=0)
-            for i in row:
-                if "cat_lines" in bodies[i].meta and bodies[i].meta["cat_lines"] < depth:
-                    figs[i].meta["cat_lines"] = depth
+            hints: dict[int, dict] = {i: {} for i in row}
+            for _ in range(3):  # a panel told to slant its labels reports a new depth, so go round until all agree
+                shared = {k: max((bodies[i].meta.get(k, 0) for i in row), default=0) for k in SHARED}
+                behind = [i for i in row if any(k in bodies[i].meta and bodies[i].meta[k] < shared[k] for k in SHARED)]
+                if not behind:
+                    break
+                for i in behind:
+                    hints[i].update({k: shared[k] for k in SHARED if k in bodies[i].meta})
+                    figs[i].meta.update(hints[i])
                     try:
                         bodies[i] = figs[i].body(pw, inherit=True)
                     finally:
-                        figs[i].meta.pop("cat_lines", None)
+                        for k in hints[i]:
+                            figs[i].meta.pop(k, None)
         cells = []
         for f, body in zip(figs, bodies):
             parts, h = [], 0.0
@@ -60,18 +72,6 @@ def panels(figs: list[Figure], *, cols: int = 2, gap: float | None = None, row_g
                     parts.append(S.text(x, h + T.baseline(size) + i * T.line_height(size), ln, size, th.MUTED, "middle"))
                 h += len(lines) * T.line_height(size) + 4
             cells.append(("".join(parts), h, body))
-        out = []
-        y = 0.0
-        for start in range(0, len(cells), cols):
-            row = cells[start:start + cols]
-            th_max = max(c[1] for c in row)
-            bh_max = max(c[2].height for c in row)
-            for k, (tsvg, th_, body) in enumerate(row):
-                x0 = k * (pw + g)
-                out.append(S.group(tsvg, x0, y + th_max - th_))
-                out.append(S.group(body.svg, x0, y + th_max))
-            y += th_max + bh_max + rg
-        y -= rg
         merged: list[tuple[str, str]] = []
         seen = set()
         for f, (_, _, body) in zip(figs, cells):
@@ -83,8 +83,31 @@ def panels(figs: list[Figure], *, cols: int = 2, gap: float | None = None, row_g
                     seen.add(lab)
                     merged.append((lab, col))
         shape = cells[0][2].legend_shape
-        return Body("".join(out), y, merged or None, shape)
+        # legend_position="cell": the legend goes in the first empty cell, beside the last row's plots
+        in_cell = legend_position == "cell" and len(figs) % cols != 0 and legend is not False
+        key_svg, key_h = "", 0.0
+        if in_cell:
+            items = merged if legend in (None, True) else _legend_items(legend, None)
+            if items:
+                key_svg, key_h = legend_column(items, pw, shape)
+        out = []
+        y = 0.0
+        for start in range(0, len(cells), cols):
+            row = cells[start:start + cols]
+            th_max = max(c[1] for c in row)
+            bh_max = max(c[2].height for c in row)
+            for k, (tsvg, th_, body) in enumerate(row):
+                x0 = k * (pw + g)
+                out.append(S.group(tsvg, x0, y + th_max - th_))
+                out.append(S.group(body.svg, x0, y + th_max))
+            if key_svg and len(row) < cols:
+                out.append(S.group(key_svg, len(row) * (pw + g), y + th_max + 10))
+                bh_max = max(bh_max, key_h + 10)
+            y += th_max + bh_max + rg
+        y -= rg
+        return Body("".join(out), y, None if in_cell else (merged or None), shape)
 
-    lp = legend_position
-    return Figure(render, title=title, subtitle=subtitle, legend=legend if legend is not None else True,
-                  legend_position=lp, width=width, kind="panels")
+    in_grid = legend_position == "cell" and len(figs) % cols != 0  # drawn by render, so the figure adds no legend
+    return Figure(render, title=title, subtitle=subtitle,
+                  legend=False if in_grid else legend if legend is not None else True,
+                  legend_position=None if legend_position == "cell" else legend_position, width=width, kind="panels")

@@ -102,7 +102,8 @@ def _dumbbell(data, series=("Without", "With"), unit=UNSET, decimals=None, fmt=N
     return f"Dumbbell chart, {series[0]} to {series[1]}. {_rows_text(rows, list(series), f, missing=missing)}."
 
 
-def _stacked(data, series, normalize=False, unit=UNSET, decimals=None, fmt=None, sort=None, **_):
+def _stacked(data, series, normalize=False, unit=UNSET, decimals=None, fmt=None, sort=None, ref=None, ref_label=None,
+             missing=None, hatch=None, **_):
     rows, _ns, _ = D.rows(data, series)
     rows = [r for r in rows if not r.section]
     if sort is not None:  # in the order the chart draws them
@@ -113,7 +114,11 @@ def _stacked(data, series, normalize=False, unit=UNSET, decimals=None, fmt=None,
             t = sum(v or 0 for v in r.values) or 1
             r.values = [None if v is None else 100 * v / t for v in r.values]
     f = _fmt([v for r in rows for v in r.values], unit, decimals, fmt)
-    return f"Stacked bars. {_rows_text(rows, list(series), f)}."
+    line = f" Dashed line at {f(ref)}{': ' + ref_label if ref_label else ''}." if ref is not None else ""
+    from .charts.stacked import read_hatch
+    marked = [str(series[j]) for j in sorted(read_hatch(hatch, series))]
+    hatched = f" Hatched: {', '.join(marked)}." if marked else ""
+    return f"Stacked bars. {_rows_text(rows, list(series), f, missing=missing)}.{line}{hatched}"
 
 
 def _x_words(xtick_labels):

@@ -94,12 +94,7 @@ def color_bar(lo: float, hi: float, fill, label: str | None, fmt) -> tuple[str, 
 def hatch(x: float, y: float, w: float, h: float, ink: str) -> str:
     """Diagonal lines across a w-by-h cell: the mark for an interval that includes zero. Drawn as lines rather than
     an SVG pattern, so every renderer and PDF reader shows the same thing."""
-    d, c = [], HATCH / 2
-    while c < w + h:
-        u1, u2 = max(0.0, c - h), min(w, c)
-        d.append(f"M{S.n(x + u1)},{S.n(y + c - u1)} L{S.n(x + u2)},{S.n(y + c - u2)}")
-        c += HATCH
-    return S.path(" ".join(d), "none", ink, 1, extra='stroke-opacity="0.3"')
+    return S.hatch(x, y, w, h, ink, gap=HATCH, opacity=0.3)
 
 
 @dataclass

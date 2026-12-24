@@ -37,7 +37,7 @@ SECTIONS = [
     ("Distributions", "Many values per condition, such as lengths, times or scores per item.",
      ["histogram", "box", "strip"]),
     ("Transcripts", "What the model said and did.", ["quotes", "episodes", "chat"]),
-    ("Multi-panel figures", "Several charts in one figure, with one legend.", ["panels"]),
+    ("Multi-panel figures", "Several charts in one figure, with one legend.", ["panels", "panels_stacked"]),
 ]
 ORDER = [name for _, _, names in SECTIONS for name in names]
 STEM = {name: f"{i:02d}_{name}" for i, name in enumerate(ORDER, 1)}

@@ -121,6 +121,7 @@ What the model said and did.
 Several charts in one figure, with one legend.
 
 <a href="examples/README.md#panels-with-one-legend"><img src="docs/gallery/cards/33_panels.png" width="49%" alt="Panels with one legend"></a>
+<a href="examples/README.md#stages-per-method-across-settings"><img src="docs/gallery/cards/34_panels_stacked.png" width="49%" alt="Stages per method across settings"></a>
 <!-- /gallery -->
 
 ## Learn more
