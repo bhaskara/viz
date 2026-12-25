@@ -125,6 +125,24 @@ def path(d: str, fill: str = "none", stroke: str | None = None, sw: float = 1, e
     return f'<path d="{d}" fill="{fill}"{s}{" " + extra if extra else ""}/>'
 
 
+def hatch(x: float, y: float, w: float, h: float, ink: str, direction: str = "/", gap: float = 6, width: float = 1,
+          opacity: float | None = None) -> str:
+    """Diagonal lines across the w-by-h box at (x, y), each cut to the box, so nothing needs clipping. direction:
+    "/" rises to the right, "\\" falls. Drawn as lines rather than an SVG pattern, so every renderer and PDF reader
+    shows the same thing. gap: px between lines along the box's edges; opacity: the lines' stroke opacity."""
+    if w <= 0 or h <= 0:
+        return ""
+    d, c = [], gap / 2
+    while c < w + h:
+        u1, u2 = max(0.0, c - h), min(w, c)
+        if direction == "/":
+            d.append(f"M{n(x + u1)},{n(y + c - u1)} L{n(x + u2)},{n(y + c - u2)}")
+        else:
+            d.append(f"M{n(x + w - u1)},{n(y + c - u1)} L{n(x + w - u2)},{n(y + c - u2)}")
+        c += gap
+    return path(" ".join(d), "none", ink, width, extra=f'stroke-opacity="{n(opacity)}"' if opacity is not None else "")
+
+
 def hbar(x0: float, y: float, x1: float, h: float, fill: str, r: float = 4) -> str:
     """Horizontal bar from x0 (the baseline, square) to x1 (the data end, rounded)."""
     w = abs(x1 - x0)
@@ -180,6 +198,7 @@ __all__ = [
     "circle",
     "esc",
     "group",
+    "hatch",
     "hbar",
     "line",
     "n",

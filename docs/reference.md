@@ -104,7 +104,7 @@ templates are in [examples/](../examples/README.md).
 | `bars(data, ...)` | Vertical bars: the baseline next to the intervention per model, value on top, whiskers, a dashed `ref` line. `runs={label: [v, ...]}` draws each run or seed as a dot over its bar. |
 | `dotplot(data, ...)` | Effects with intervals on one axis (a forest plot): a dot per row, `ci`, a `ref` line, `series` offsets, `notes`. |
 | `dumbbell(data, ...)` | Before and after per model, such as judge ratings before and after training. |
-| `stacked(data, series=...)` | Where the outcomes went: shares per condition, good, neutral and bad in blue, beige and orange. |
+| `stacked(data, series=...)` | Where the outcomes went: shares per condition, good, neutral and bad in blue, beige and orange. `orientation="vertical"` stands the bars up over their labels, which wrap or, under narrow bars, slant. `hatch=` draws diagonal lines over a series to tell it from a neighbor of the same color: a name, a list, or `{"Acted without recalling": {"color": "coral", "direction": "/"}}` (`"up"` and `"down"` name the directions in JSON; `gap` and `width` in px), and the legend swatch is hatched too. `ref=` is a dashed line on the value axis, `ref_label=` names it in the legend and `ref_color=` colors it; `missing="not sampled"` is written in place of a bar with no values, and `domain=(0, 100)` fixes the value axis as for `bars`. |
 | `likert(data, scale=...)` | Answers on an ordered scale (a −3 to +3 self-report, ratings) as diverging bars: low answers left of center in orange shades, high answers right in blue, neutral split across the center; `sort=True` orders rows by net share. |
 | **Lines and areas** | |
 | `line(series, ...)` | Curves over steps, doses or layers, labeled at the end, with `bands`, `xscale="category"` or `"log"`, and `runs=` for each run as a faint line under the mean. `smooth=0.9` draws a moving average over the faint raw values, `yscale="log"` a log y axis, `marks={500: "RL starts"}` a dashed line at each event, `diagonal="Chance"` the y = x line of an ROC curve, and `end_labels="value"` ends a single line in its value alone. |
@@ -125,7 +125,7 @@ templates are in [examples/](../examples/README.md).
 | `chat(turns, ...)` | A conversation turn by turn: `(role, text)` pairs for user, assistant, system, tool_call and tool_result; `highlight=` turns and `notes={i: "..."}`. |
 | `tokens(items, ...)` | Text with each token shaded by a value, such as a probe score: `[(token, value), ...]` or `{row label: [...]}` for several rows; the heatmap's `scale`, `center`, `low`, `high`; a color bar with `label`. |
 | **Layout** | |
-| `panels([fig, fig, ...], cols=2)` | Small multiples with one shared legend. Each chart's title becomes its panel title. |
+| `panels([fig, fig, ...], cols=2)` | Small multiples with one shared legend. Each chart's title becomes its panel title and its subtitle a muted line under it, wrapped to the panel (the checks hold it to the subtitle rule); the plots of a row start at one height, and vertical charts in a row share the depth and slant of their category labels. `legend_position="cell"` lists the legend in the grid's first empty cell, as five panels in three columns leave one. |
 
 The library also keeps `ecdf`, `violin`, `waffle`, `tiles` and `code_card` (a tool definition) for older scripts. They have
 no template because the charts above cover what research write-ups need.
@@ -147,7 +147,9 @@ and show counts or percents of items on y. None and NaN are skipped everywhere.
 Colors are names from `viz.PALETTE`, or role names such as `"intervention"`: the control `gray`; the interventions
 `coral` (also `orange`), `blue`, `sage`, `plum` (also `purple`) and `ochre`; the muted `gray`, `gray-light` and
 `gray-dark`; `beige` for a neutral outcome; and `dark`, `light-blue`, `navy`, `deep-blue`, `olive`, `mid`,
-`light-sage`, `deep-sage`, `light-coral` and `clay`. Hex values also work. Run `viz colors` to list them.
+`light-sage`, `deep-sage`, `light-coral` and `clay`. `<name>-tint` is a color's pale tint (`coral-tint`), `bg` the
+page's background, and `ink`, `ink2` and `muted` the theme's text colors. Hex values also work. Run `viz colors` to
+list them.
 
 ## Command line
 

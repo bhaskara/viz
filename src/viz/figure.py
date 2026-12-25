@@ -28,6 +28,23 @@ class Body:
     meta: dict = field(default_factory=dict)  # layout facts a container may align across panels
 
 
+class Swatch(str):
+    """A legend color that is drawn as more than a plain square: the fill (the string itself) under hatch lines, as a
+    hatched segment has them, or a dashed line, as a reference line has. A plain color string is a plain swatch, so
+    every place that reads a legend's colors keeps working."""
+    hatch: str | None       # the hatch lines' color; None for no hatch
+    direction: str          # "/" or "\\"
+    line_width: float
+    opacity: float | None   # the hatch lines' stroke opacity
+    dash: bool              # a dashed line in the color instead of a square
+
+    def __new__(cls, fill: str, *, hatch: str | None = None, direction: str = "/", line_width: float = 1,
+                opacity: float | None = None, dash: bool = False):
+        self = super().__new__(cls, fill)
+        self.hatch, self.direction, self.line_width, self.opacity, self.dash = hatch, direction, line_width, opacity, dash
+        return self
+
+
 @dataclass
 class Defaults:
     size: str | th.Size = "screen"  # screen, slide, paper, column (theme.SIZES), or a viz.Size
@@ -252,11 +269,17 @@ class Figure:
 
 # ---------------------------------------------------------------------- shared blocks
 
-_KEY_SWATCH, _KEY_GAP = 12, 8  # a legend entry: its swatch, then the gap before its label
+SWATCH, DASH_SWATCH = 12, 20  # a legend swatch's size, and the length of a dashed line's
+KEY_GAP = 8  # between a legend entry's mark and its label
+
+
+def swatch_width(col: str) -> float:
+    """How wide a legend item's mark is: a square, or the longer dashed line of a reference."""
+    return DASH_SWATCH if getattr(col, "dash", False) else SWATCH
 
 
 def _entry_widths(items: list[tuple[str, str]]) -> list[float]:
-    return [_KEY_SWATCH + _KEY_GAP + T.width(lab, th.LEGEND_SIZE, "sans") for lab, _ in items]
+    return [swatch_width(col) + KEY_GAP + T.width(lab, th.LEGEND_SIZE, "sans") for lab, col in items]
 
 
 def _placed_legend(items: list[tuple[str, str]], width: float, shape: str, body: Body) -> tuple[str, float, float]:
@@ -273,12 +296,47 @@ def _placed_legend(items: list[tuple[str, str]], width: float, shape: str, body:
     return (inset, hi, kx) if hi <= h else (flush, h, 0.0)
 
 
+def swatch(x: float, y: float, col: str, shape: str = "square") -> str:
+    """One legend mark with its top left at (x, y): a rounded square (round: a dot; line: a line), with its hatch
+    lines when the color is a hatched Swatch, or a dashed line for a Swatch(dash=True)."""
+    sw = SWATCH
+    if getattr(col, "dash", False):
+        return S.line(x, y + sw / 2, x + DASH_SWATCH, y + sw / 2, str(col), 1.2, "4 3")
+    if shape == "round":
+        return S.circle(x + sw / 2, y + sw / 2, sw / 2 - 0.5, col)
+    if shape == "line":
+        return S.line(x, y + sw / 2, x + sw + 4, y + sw / 2, col, 2.5, cap="round")
+    ink = getattr(col, "hatch", None)
+    if not ink:
+        return S.rect(x, y, sw, sw, col, 3)
+    edge = f'stroke="{ink}" stroke-width="1"' + (f' stroke-opacity="{S.n(col.opacity)}"' if col.opacity is not None else "")
+    return (S.rect(x, y, sw, sw, str(col)) + S.hatch(x, y, sw, sw, ink, col.direction, 4, col.line_width, col.opacity)
+            + S.rect(x + 0.5, y + 0.5, sw - 1, sw - 1, "none", extra=edge))
+
+
+def legend_column(items: list[tuple[str, str]], width: float, shape: str = "square") -> tuple[str, float]:
+    """The legend as a column, one item per row with its label wrapped to the width: for a narrow space such as an
+    empty panel cell. Returns (svg, height)."""
+    fam, size, gap_in, row_gap = "sans", th.LEGEND_SIZE, KEY_GAP, 9
+    lh = T.line_height(size, fam)
+    indent = max(swatch_width(col) for _, col in items) + gap_in
+    out, y = [], 0.0
+    for lab, col in items:
+        lines = T.wrap(lab, width - indent, size, fam)
+        out.append(swatch(0, y + (max(lh, SWATCH) - SWATCH) / 2, col, shape))
+        for i, ln in enumerate(lines):
+            out.append(S.text(indent, y + T.baseline(size, fam, max(lh, SWATCH)) + i * lh, ln, size, th.INK2, family=fam))
+        y += max(lh, SWATCH) + (len(lines) - 1) * lh + row_gap
+    return "".join(out), y - row_gap
+
+
 def legend_block(items: list[tuple[str, str]], width: float, shape: str = "square",
                  center: bool = False) -> tuple[str, float]:
     """Legend rows in the label font, with rounded swatches."""
-    fam, size, sw, gap_in, gap_out, rx, row_gap = "sans", th.LEGEND_SIZE, _KEY_SWATCH, _KEY_GAP, 22, 3, 8
+    fam, size, sw, gap_in, gap_out, rx, row_gap = "sans", th.LEGEND_SIZE, SWATCH, KEY_GAP, 22, 3, 8
     lh = T.line_height(size, fam)
     row_h = max(lh, sw)
+    marks = [swatch_width(col) for _, col in items]
     widths = _entry_widths(items)
     rows: list[list[int]] = [[]]
     cur = 0.0
@@ -298,12 +356,7 @@ def legend_block(items: list[tuple[str, str]], width: float, shape: str = "squar
         for i in idxs:
             lab, col = items[i]
             sy = top + (row_h - sw) / 2
-            if shape == "round":
-                out.append(S.circle(x + sw / 2, sy + sw / 2, sw / 2 - 0.5, col))
-            elif shape == "line":
-                out.append(S.line(x, sy + sw / 2, x + sw + 4, sy + sw / 2, col, 2.5, cap="round"))
-            else:
-                out.append(S.rect(x, sy, sw, sw, col, rx))
-            out.append(S.text(x + sw + gap_in, top + T.baseline(size, fam, row_h), lab, size, th.INK2, family=fam))
+            out.append(swatch(x, sy, col, shape))
+            out.append(S.text(x + marks[i] + gap_in, top + T.baseline(size, fam, row_h), lab, size, th.INK2, family=fam))
             x += widths[i] + gap_out
     return "".join(out), len(rows) * row_h + (len(rows) - 1) * row_gap

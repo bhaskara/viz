@@ -177,8 +177,9 @@ def current_size() -> Size:
 
 
 def color(c: str | None, default: str = "blue") -> str:
-    """Resolve a palette name ('coral', 'light-blue', ...), a role name ('control', 'intervention', 'second', ...)
-    or pass a hex color through."""
+    """Resolve a palette name ('coral', 'light-blue', ...), a role name ('control', 'intervention', 'second', ...),
+    a pale tint ('coral-tint': the palette color's tint, see tint()) or the page background ('bg'), or pass a hex
+    color through. 'ink', 'ink2' and 'muted' follow the theme."""
     if c is None:
         c = default
     if c.startswith(("#", "rgb")) or c in ("none", "transparent", "white"):
@@ -186,6 +187,10 @@ def color(c: str | None, default: str = "blue") -> str:
     key = c.lower().replace("_", "-").replace(" ", "-")
     if key in PALETTE:
         return PALETTE[key]
+    if key in ("bg", "background"):
+        return BG
+    if key.endswith("-tint") and key[:-5] in PALETTE:
+        return tint(key[:-5])
     from .colors import ALIASES, ROLES  # a role name: "control", "intervention", "second", ...
     key = ALIASES.get(key, key)
     if key in ROLES:
@@ -335,6 +340,7 @@ def use_theme(name: str) -> None:
         RAMP, SCALE_L = _RAMP_LIGHT, _SCALE_L_LIGHT
     else:
         PALETTE.update(_PALETTE_DARK)
+        PALETTE.update(ink=INK, ink2=INK2, muted=MUTED)  # the ink colors by name follow the theme's ink
         TINT.update({k: mix(PALETTE[k], BG, 0.72) for k in ("coral", "beige", "gray", "blue", "sage")})
         TINT["surface"] = SURFACE
         RAMP, SCALE_L = ("navy", "blue", "light-blue"), _SCALE_L_DARK

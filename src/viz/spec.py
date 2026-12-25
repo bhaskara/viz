@@ -3,7 +3,8 @@
     {"chart": "hbar", "data": {"Closed book": 59, "With search": 12}, "title": "...", "highlight": "With search"}
 
 Nested specs: panels take {"chart": "panels", "figs": [spec, spec]}; tiles take dict tiles; sections in list
-data are {"section": "Other data"}.
+data are {"section": "Other data"}. Options that take a mapping are plain JSON objects, such as a stacked chart's
+"hatch": {"Gave up": {"color": "navy", "direction": "down"}}.
 """
 from __future__ import annotations
 
