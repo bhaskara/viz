@@ -75,7 +75,7 @@ def set_defaults(**kw) -> None:
         setattr(defaults, k, v)
 
 
-LegendSpec = Mapping[str, str] | Sequence[tuple[str, str]] | bool | None
+LegendSpec = Mapping[str, str] | Sequence[tuple[str, str]] | Sequence[str] | bool | None
 
 
 def _sentence(s: str | None) -> str:
@@ -84,15 +84,27 @@ def _sentence(s: str | None) -> str:
     return s if not s or s.endswith((".", "?", "!")) else s + "."
 
 
-def _legend_items(spec: LegendSpec, body: Body | None) -> list[tuple[str, str]]:
+def _legend_items(spec: LegendSpec, own: list[tuple[str, str]] | None) -> list[tuple[str, str]]:
+    """The legend's entries for a legend= value, given the entries the chart makes on its own.
+
+    True / None: the chart's own (None drops a single entry). {label: color} or [(label, color), ...]: these
+    instead. [label, ...]: the chart's own entries with these labels only, in this order, each with the mark the
+    chart drew for it (a hatched or dashed swatch stays one); a label the chart does not have is an error."""
+    own = own or []
     if spec is False:
         return []
     if spec is None or spec is True:
-        items = (body.legend if body else None) or []
-        return items if (spec is True or len(items) > 1) else []
+        return own if (spec is True or len(own) > 1) else []
     if isinstance(spec, Mapping):
         return [(str(k), th.color(v)) for k, v in spec.items()]
-    return [(str(k), th.color(v)) for k, v in spec]
+    entries = list(spec)
+    if entries and all(isinstance(e, str) for e in entries):
+        marks = dict(own)
+        unknown = [e for e in entries if e not in marks]
+        if unknown:
+            raise ValueError(f"legend: {unknown} not among the chart's legend entries {[lab for lab, _ in own]}")
+        return [(e, marks[e]) for e in entries]
+    return [(str(k), th.color(v)) for k, v in entries]
 
 
 @dataclass
@@ -140,7 +152,7 @@ class Figure:
         """Returns (inner svg, total width, total height)."""
         W = self._width()
         body = self.body(W)
-        legend = _legend_items(self.legend, body)
+        legend = _legend_items(self.legend, body.legend)
         shape = body.legend_shape
         pos = self.legend_position or "top"
         x0 = th.PAD_X

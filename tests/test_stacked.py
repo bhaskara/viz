@@ -227,6 +227,28 @@ def test_legend_goes_in_the_empty_cell_and_falls_back_when_the_grid_is_full():
     assert float(re.search(r'width="([\d.]+)"', cell.svg()).group(1)) == pytest.approx(6.75 * 96)
 
 
+def test_a_list_of_labels_picks_the_legend_entries_and_keeps_their_marks():
+    """legend=[label, ...] lists only these of the chart's own entries, in this order, hatched and dashed marks
+    included: on one chart, on panels with the legend on top, and on panels with the legend in a cell. A label the
+    chart does not have is an error; pairs and mappings still replace the legend."""
+    keep = ["Control", "Acted without recalling", "Recalled and acted"]
+    one = vertical(ref=9, ref_label="Control", hatch={"Acted without recalling": {"color": "coral"}}, legend=keep, title="t")
+    full = vertical(ref=9, ref_label="Control", hatch={"Acted without recalling": {"color": "coral"}}, title="t")
+    assert ">Neither</text>" in full.svg() and ">Neither</text>" not in one.svg()
+    order = [m.group(1) for m in re.finditer(r">(Control|Acted without recalling|Recalled and acted|Recalled only)</text>", one.svg())]
+    assert order == keep
+    extra = lambda fig: fig.svg().replace(fig.body(fig._width()).svg, "")  # what the figure draws around the plot
+    assert 'stroke-dasharray="4 3"' in extra(one) and f'stroke="{th.color("coral")}"' in extra(one)
+    for kw in ({}, {"legend_position": "cell", "cols": 2}):
+        svg = panel_figure(size="paper", legend=keep, **kw).svg()
+        assert ">Neither</text>" not in svg and ">Recalled only</text>" not in svg
+        assert all(svg.count(f">{lab}</text>") == 1 for lab in keep)
+    with pytest.raises(ValueError, match="No such entry"):
+        vertical(legend=["No such entry"]).svg()
+    pairs = vertical(legend=[("Mine", "plum")]).svg()
+    assert ">Mine</text>" in pairs and ">Neither</text>" not in pairs
+
+
 def test_a_long_legend_label_wraps_in_the_cell():
     from viz.figure import legend_column
     svg, h = legend_column([("A label much too long for a narrow cell of the grid", th.color("coral")), ("Short", th.color("blue"))], 150)

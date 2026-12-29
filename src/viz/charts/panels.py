@@ -78,7 +78,7 @@ def panels(figs: list[Figure], *, cols: int = 2, gap: float | None = None, row_g
         for f, (_, _, body) in zip(figs, cells):
             items = body.legend or []
             if f.legend not in (None, True, False):
-                items = _legend_items(f.legend, body)
+                items = _legend_items(f.legend, body.legend)
             for lab, col in items:
                 if lab not in seen:
                     seen.add(lab)
@@ -88,7 +88,7 @@ def panels(figs: list[Figure], *, cols: int = 2, gap: float | None = None, row_g
         in_cell = legend_position == "cell" and len(figs) % cols != 0 and legend is not False
         key_svg, key_h = "", 0.0
         if in_cell:
-            items = merged if legend in (None, True) else _legend_items(legend, None)
+            items = merged if legend in (None, True) else _legend_items(legend, merged)
             if items:
                 key_svg, key_h = legend_column(items, pw, shape)
         out = []
